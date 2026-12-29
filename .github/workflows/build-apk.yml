@@ -1,0 +1,65 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Generar proyecto Android con Capacitor
+        run: npx cap add android
+
+      - name: Configurar permisos de audio y HTTP en AndroidManifest
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const manifestPath = 'android/app/src/main/AndroidManifest.xml';
+          let xml = fs.readFileSync(manifestPath, 'utf8');
+          if (!xml.includes('android:usesCleartextTraffic')) {
+            xml = xml.replace(/<application(?=\s|>)/, '<application\n        android:usesCleartextTraffic="true"');
+          }
+          if (!xml.includes('android.permission.INTERNET')) {
+            xml = xml.replace(/^[ \t]*<application\b/m, '    <uses-permission android:name="android.permission.INTERNET" />\n$&');
+          }
+          if (!xml.includes('android.permission.WAKE_LOCK')) {
+            xml = xml.replace(/^[ \t]*<application\b/m, '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n$&');
+          }
+          fs.writeFileSync(manifestPath, xml, 'utf8');
+          EOF
+
+      - name: Sincronizar Capacitor con Android
+        run: npx cap sync android
+
+      - name: Compilar APK debug
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Subir APK compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: radio-fm-guayaquil-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
