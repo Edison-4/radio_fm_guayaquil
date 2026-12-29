@@ -1,0 +1,8 @@
+{
+  "appId": "ec.radiofm.guayaquil",
+  "appName": "Radio FM Guayaquil",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}
